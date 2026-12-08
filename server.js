@@ -1,5 +1,6 @@
 require('dotenv').config();
 const express = require('express');
+const path = require('path');
 const cors = require('cors');
 const axios = require('axios');
 const { StringDecoder } = require('string_decoder');
@@ -115,7 +116,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 app.use(cors({ origin: APP_ORIGIN }));
 app.use(express.json({ limit: '100kb' }));
-app.use(express.static('public'));
+app.use(express.static(path.join(__dirname, 'public')));
 
 app.post('/api/auth/register', authRateLimit, async (req, res) => {
     try {
@@ -567,6 +568,11 @@ Sécurité (priorité absolue) :
 });
 
 // Démarrer le serveur
-app.listen(PORT, () => {
-    console.log(`🤖 Abass est en ligne sur http://localhost:${PORT}`);
-});
+// Démarre le serveur en local ; sur Vercel, l'app est importée (module.exports)
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(`🤖 Abass est en ligne sur http://localhost:${PORT}`);
+    });
+}
+
+module.exports = app;

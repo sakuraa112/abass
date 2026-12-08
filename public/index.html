@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Abass - Ton espace d'écoute</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap"
+        rel="stylesheet">
+    <script>
+        if (!localStorage.getItem('token')) {
+            window.location.replace('/login.html');
+        }
+    </script>
+    <link rel="icon" href="logo.png" type="image/png">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="app">
+        <!-- ===== BARRE SUPÉRIEURE ===== -->
+        <header class="topbar">
+            <div class="brand">
+                <img src="logo.png" alt="Logo Abass" class="brand-logo">
+                <div class="brand-text">
+                    <strong>Abass</strong>
+                    <span>Ton espace d'écoute</span>
+                </div>
+            </div>
+
+            <div class="topbar-actions">
+                <span class="presence"><i></i>Je suis là</span>
+                <button class="icon-btn" id="themeToggle" type="button" aria-label="Changer le thème"
+                    title="Changer le thème">
+                    <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="2" />
+                        <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"
+                            stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                    </svg>
+                    <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </button>
+                <button class="logout-btn" id="logoutBtn" type="button" title="Déconnexion">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M10 17l5-5-5-5m5 5H3m9-9h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" stroke="currentColor"
+                            stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <span>Déconnexion</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="main-layout">
+            <!-- ===== CONVERSATIONS ===== -->
+            <aside class="sidebar">
+                <div class="sidebar-header">
+                    <div>
+                        <span class="sidebar-eyebrow">Tes conversations</span>
+                        <h3>Historique</h3>
+                    </div>
+                    <div class="sidebar-actions">
+                        <button class="icon-btn" id="newChatBtn" type="button" aria-label="Nouvelle conversation"
+                            title="Nouvelle conversation">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M12 5v14m-7-7h14" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" />
+                            </svg>
+                        </button>
+                        <button class="icon-btn" id="collapseSidebarBtn" type="button"
+                            aria-label="Réduire la barre latérale" title="Réduire la barre latérale">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="conversations-list" id="conversationsList">
+                    <!-- Les conversations s'affichent ici -->
+                </div>
+            </aside>
+
+            <!-- ===== CHAT ===== -->
+            <main class="chat-container">
+                <button class="toggle-sidebar-btn" id="toggleSidebarBtn" type="button"
+                    aria-label="Afficher les conversations" title="Afficher les conversations" aria-expanded="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.9"
+                            stroke-linecap="round" />
+                    </svg>
+                </button>
+
+                <!-- En-tête (accueil) -->
+                <div class="header">
+                    <span class="header-eyebrow"><span></span>Un espace sans jugement</span>
+                </div>
+
+                <!-- Accueil -->
+                <section class="welcome-state" id="welcomeState">
+                    <div class="orb" aria-hidden="true">
+                        <span class="orb-ring"></span>
+                        <img src="logo.png" alt="">
+                    </div>
+                    <h1>Je suis là pour t'écouter</h1>
+                    <p>Pas de jugement, pas de pression. Prends ton temps et dis-moi ce que tu ressens.</p>
+                </section>
+
+                <!-- Fil de discussion -->
+                <div class="chat-box" id="chatBox"></div>
+
+                <!-- Zone de saisie -->
+                <div class="composer">
+                    <button id="micBtn" class="mic-btn" type="button" aria-label="Parler à voix haute"
+                        title="Parler (dictée vocale)" aria-pressed="false" hidden>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.9" />
+                            <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" stroke="currentColor" stroke-width="1.9"
+                                stroke-linecap="round" />
+                        </svg>
+                    </button>
+                    <input type="text" id="userInput" placeholder="Écris ce que tu ressens…" autocomplete="off">
+                    <button id="sendBtn" class="send-btn" type="button" aria-label="Envoyer le message"
+                        title="Envoyer">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M12 19V5m0 0-6 6m6-6 6 6" stroke="currentColor" stroke-width="2.2"
+                                stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </button>
+                    <button id="stopBtn" class="stop-btn" type="button" aria-label="Arrêter la réponse"
+                        title="Arrêter la réponse" hidden>
+                        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor" />
+                        </svg>
+                    </button>
+                </div>
+
+                <p class="copyright">Powered by Lady ✨</p>
+            </main>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>

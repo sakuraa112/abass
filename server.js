@@ -473,6 +473,26 @@ Sécurité (priorité absolue) :
         let streamBuffer = '';
         const decoder = new StringDecoder('utf8');
 
+        // Filtre serveur : Abass ne dit « Je suis Abass » que si on lui demande qui il est
+        const userAskedWho = /(qui (es|est)[- ]tu|tu t'?appelles|ton nom|who are you|your name|what'?s your name)/i.test(message);
+        const INTRO_RE = /^s*(je suis|i am|i'm)s+abasss*[.,!:;-–—]*s*/i;
+        let introChecked = false;
+        let pendingText = '';
+        const emitText = text => {
+            botResponse += text;
+            res.write(`event: token
+data: ${JSON.stringify(text)}
+
+`);
+        };
+        const flushPending = () => {
+            introChecked = true;
+            let out = pendingText;
+            pendingText = '';
+            if (!userAskedWho) out = out.replace(INTRO_RE, '');
+            if (out.length > 0) emitText(out);
+        };
+
         const forwardEvent = eventText => {
             const data = eventText
                 .split(/\r?\n/)
@@ -491,8 +511,12 @@ Sécurité (priorité absolue) :
 
             const text = eventData.choices?.[0]?.delta?.content;
             if (typeof text === 'string' && text.length > 0) {
-                botResponse += text;
-                res.write(`event: token\ndata: ${JSON.stringify(text)}\n\n`);
+                if (introChecked) {
+                    emitText(text);
+                } else {
+                    pendingText += text;
+                    if (pendingText.length >= 30) flushPending();
+                }
             }
         };
 
@@ -507,6 +531,8 @@ Sécurité (priorité absolue) :
         if (streamBuffer.trim()) {
             forwardEvent(streamBuffer);
         }
+
+        if (!introChecked) flushPending();
 
         if (!botResponse.trim()) {
             throw new Error('La réponse du modèle est vide');

@@ -2,3 +2,7 @@ node_modules/
 .env
 # Accès Railway (secrets, ne jamais committer)
 railway-acces.txt
+
+# Fichiers locaux, hors dépôt
+.claude/
+abass-structure.sql

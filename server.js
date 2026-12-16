@@ -9,12 +9,22 @@ const { rateLimit } = require('express-rate-limit');
 const app = express();
 const PORT = process.env.PORT || 5000;
 const APP_ORIGIN = new URL(process.env.APP_URL || `http://localhost:${PORT}`).origin;
-const authRateLimit = rateLimit({
-    windowMs: 15 * 60 * 1000,
+// Inscriptions : 10 par heure et par connexion
+const registerRateLimit = rateLimit({
+    windowMs: 60 * 60 * 1000,
     limit: 10,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
-    message: { error: 'Trop de tentatives. Réessaie dans 15 minutes.' }
+    message: { error: 'Trop de créations de compte depuis cette connexion. Réessaie dans une heure.' }
+});
+// Connexions : seuls les ÉCHECS comptent (20 par 15 min), les connexions réussies ne bloquent pas
+const loginRateLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    skipSuccessfulRequests: true,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Trop de tentatives de connexion échouées. Réessaie dans 15 minutes.' }
 });
 const chatRateLimit = rateLimit({
     windowMs: 60 * 1000,
@@ -118,59 +128,75 @@ app.use(cors({ origin: APP_ORIGIN }));
 app.use(express.json({ limit: '100kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-app.post('/api/auth/register', authRateLimit, async (req, res) => {
+app.post('/api/auth/register', registerRateLimit, async (req, res) => {
     try {
-        const { email, username, password } = req.body;
+        const email = String(req.body.email || '').trim().toLowerCase();
+        const username = String(req.body.username || '').trim();
+        const password = String(req.body.password || '');
 
         if (!email || !username || !password) {
             return res.status(400).json({ error: 'Tous les champs sont requis' });
         }
+        if (email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            return res.status(400).json({ error: 'Adresse email invalide' });
+        }
+        if (username.length < 2 || username.length > 50) {
+            return res.status(400).json({ error: 'Le pseudo doit contenir entre 2 et 50 caractères' });
+        }
+        if (password.length < 8 || password.length > 72) {
+            return res.status(400).json({ error: 'Le mot de passe doit contenir entre 8 et 72 caractères' });
+        }
 
-        // Hash le mot de passe
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // Insère l'utilisateur dans la BD
         const connection = await pool.getConnection();
-        await connection.query(
-            'INSERT INTO users (email, username, password, role) VALUES (?, ?, ?, ?)',
-            [email, username, hashedPassword, 'user']
-        );
-        connection.release();
+        try {
+            await connection.query(
+                'INSERT INTO users (email, username, password, role) VALUES (?, ?, ?, ?)',
+                [email, username, hashedPassword, 'user']
+            );
+        } finally {
+            connection.release();
+        }
 
         res.json({ message: 'Utilisateur créé avec succès!' });
 
     } catch (error) {
+        if (error.code === 'ER_DUP_ENTRY') {
+            return res.status(409).json({ error: 'Un compte existe déjà avec cet email' });
+        }
         console.error('Erreur Register:', error);
         res.status(500).json({ error: 'Erreur lors de la création du compte' });
     }
 });
 
-app.post('/api/auth/login', authRateLimit, async (req, res) => {
+app.post('/api/auth/login', loginRateLimit, async (req, res) => {
     try {
-        const { email, password } = req.body;
+        const email = String(req.body.email || '').trim().toLowerCase();
+        const password = String(req.body.password || '');
 
         if (!email || !password) {
             return res.status(400).json({ error: 'Email et mot de passe requis' });
         }
 
         const connection = await pool.getConnection();
-        const [users] = await connection.query(
-            'SELECT * FROM users WHERE email = ?',
-            [email]
-        );
-        connection.release();
+        let users;
+        try {
+            [users] = await connection.query(
+                'SELECT * FROM users WHERE LOWER(email) = ?',
+                [email]
+            );
+        } finally {
+            connection.release();
+        }
 
-        if (users.length === 0) {
+        // Même message et même temps de calcul, que l'email existe ou non
+        const storedHash = users.length > 0 ? users[0].password : '$2b$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv';
+        const validPassword = await bcrypt.compare(password, storedHash);
+        if (users.length === 0 || !validPassword) {
             return res.status(401).json({ error: 'Email ou mot de passe incorrect' });
         }
 
-        // Compare le mot de passe
-        const validPassword = await bcrypt.compare(password, users[0].password);
-        if (!validPassword) {
-            return res.status(401).json({ error: 'Email ou mot de passe incorrect' });
-        }
-
-        // Crée un JWT token
         const token = jwt.sign(
             { id: users[0].id, email: users[0].email, role: users[0].role },
             process.env.JWT_SECRET,

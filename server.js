@@ -128,6 +128,58 @@ app.use(cors({ origin: APP_ORIGIN }));
 app.use(express.json({ limit: '100kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Envoi d'emails via Resend. Sans RESEND_API_KEY, rien n'est envoyé et l'appli fonctionne quand même.
+const RESEND_FROM = process.env.RESEND_FROM || 'Abass <onboarding@resend.dev>';
+
+function escapeHtml(value) {
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+async function sendEmail(to, subject, html) {
+    if (!process.env.RESEND_API_KEY) return;
+    try {
+        await axios.post(
+            'https://api.resend.com/emails',
+            { from: RESEND_FROM, to: [to], subject, html },
+            {
+                headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` },
+                timeout: 10000
+            }
+        );
+    } catch (error) {
+        // Un échec d'email ne doit jamais bloquer l'inscription ni la connexion
+        console.error('Erreur envoi email:', error.response?.data || error.message);
+    }
+}
+
+function sendWelcomeEmail(email, username) {
+    const name = escapeHtml(username);
+    sendEmail(
+        email,
+        'Bienvenue chez Abass 🌿',
+        `<p>Bonjour ${name},</p>
+         <p>Bienvenue chez Abass ! Ici, tu peux parler librement, sans jugement, à tout moment.</p>
+         <p>Si tu n'es pas à l'origine de cette inscription, ignore simplement ce message.</p>`
+    );
+}
+
+function sendLoginAlert(email, username) {
+    const name = escapeHtml(username);
+    const when = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris' });
+    sendEmail(
+        email,
+        'Nouvelle connexion à ton compte Abass',
+        `<p>Bonjour ${name},</p>
+         <p>Ton compte Abass vient d'être connecté le ${escapeHtml(when)}.</p>
+         <p>Si ce n'était pas toi, change ton mot de passe au plus vite.</p>`
+    );
+}
+
 app.post('/api/auth/register', registerRateLimit, async (req, res) => {
     try {
         const email = String(req.body.email || '').trim().toLowerCase();
@@ -159,6 +211,7 @@ app.post('/api/auth/register', registerRateLimit, async (req, res) => {
             connection.release();
         }
 
+        sendWelcomeEmail(email, username);
         res.json({ message: 'Utilisateur créé avec succès!' });
 
     } catch (error) {
@@ -203,6 +256,7 @@ app.post('/api/auth/login', loginRateLimit, async (req, res) => {
             { expiresIn: '7d' }
         );
 
+        sendLoginAlert(users[0].email, users[0].username);
         res.json({ token, user: { id: users[0].id, username: users[0].username, role: users[0].role } });
 
     } catch (error) {
